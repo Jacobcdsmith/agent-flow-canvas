@@ -432,6 +432,39 @@ export function generatePython(
           `# ${c.content ? c.content.replace(/\n/g, "\n# ") : "(empty note)"}`,
           `return "next"`,
         ].join("\n");
+      case "loop":
+        return [
+          `arr = state.get(${pyStr((c.array_key || "items").replace(/^state\./, ""))}, [])`,
+          `items = arr if isinstance(arr, list) else []`,
+          `mapped = []`,
+          `max_iter = ${parseInt(c.max_iterations || "100", 10)}`,
+          `for idx, item in enumerate(items[:max_iter]):`,
+          `    # apply item transform`,
+          `    state.set(${pyStr((c.item_var || "item").trim())}, item)`,
+          `    mapped.append(item)`,
+          `state.set(${pyStr((c.target_key || "processed_items").replace(/^state\./, ""))}, mapped)`,
+          `state.last = {"count": len(mapped), "items": mapped}`,
+          `return "empty" if len(items) == 0 else "next"`,
+        ].join("\n");
+      case "transform":
+        return [
+          `op = ${pyStr((c.operation || "template_string").toLowerCase())}`,
+          `source_key = ${pyStr((c.source_key || "data").replace(/^state\./, ""))}`,
+          `target_key = ${pyStr((c.target_key || "transformed").replace(/^state\./, ""))}`,
+          `expr = interpolate(${pyStr(c.expression || "")}, state)`,
+          `if op == "pick_fields":`,
+          `    source_obj = state.get(source_key, {})`,
+          `    fields = [f.strip() for f in ${pyStr(c.fields || "")}.split(",") if f.strip()]`,
+          `    res = {f: source_obj.get(f) for f in fields if isinstance(source_obj, dict) and f in source_obj}`,
+          `else:`,
+          `    try:`,
+          `        res = json.loads(expr)`,
+          `    except Exception:`,
+          `        res = expr`,
+          `state.set(target_key, res)`,
+          `state.last = {"operation": op, "target_key": target_key, "result": res}`,
+          `return "next"`,
+        ].join("\n");
       default: {
         const _exhaustive: never = d.kind as never;
         return `return "next"  # unknown kind ${_exhaustive}`;
@@ -626,6 +659,37 @@ export function generateJavaScript(
           `// ${c.content ? c.content.replace(/\n/g, "\n// ") : "(empty note)"}`,
           `return "next";`,
         ].join("\n");
+      case "loop":
+        return [
+          `const items = Array.isArray(state.get("${(c.array_key || "items").replace(/^state\./, "")}")) ? state.get("${(c.array_key || "items").replace(/^state\./, "")}") : [];`,
+          `const maxIter = ${parseInt(c.max_iterations || "100", 10)};`,
+          `const mapped = items.slice(0, maxIter).map((item, idx) => {`,
+          `  state.set("${(c.item_var || "item").trim()}", item);`,
+          `  return item;`,
+          `});`,
+          `state.set("${(c.target_key || "processed_items").replace(/^state\./, "")}", mapped);`,
+          `state.last = { count: mapped.length, items: mapped };`,
+          `return items.length === 0 ? "empty" : "next";`,
+        ].join("\n");
+      case "transform":
+        return [
+          `const op = "${(c.operation || "template_string").toLowerCase()}";`,
+          `const sourceKey = "${(c.source_key || "data").replace(/^state\./, "")}";`,
+          `const targetKey = "${(c.target_key || "transformed").replace(/^state\./, "")}";`,
+          `const expr = interpolate(${JSON.stringify(c.expression || "")}, state);`,
+          `let res;`,
+          `if (op === "pick_fields") {`,
+          `  const sourceObj = state.get(sourceKey) ?? {};`,
+          `  const fields = "${c.fields || ""}".split(",").map(f => f.trim()).filter(Boolean);`,
+          `  res = {};`,
+          `  fields.forEach(f => { if (sourceObj && f in sourceObj) res[f] = sourceObj[f]; });`,
+          `} else {`,
+          `  try { res = JSON.parse(expr); } catch { res = expr; }`,
+          `}`,
+          `state.set(targetKey, res);`,
+          `state.last = { operation: op, target_key: targetKey, result: res };`,
+          `return "next";`,
+        ].join("\n");
       default:
         return `return "next";`;
     }
@@ -677,4 +741,4 @@ export function generateCode(
 }
 
 // also export the kind set for sanity
-export const ALL_KINDS: AgentNodeKind[] = ["trigger","llm","tool","router","subagent","memory","human","sink","http","script","note"];
+export const ALL_KINDS: AgentNodeKind[] = ["trigger","llm","tool","router","subagent","memory","human","sink","http","script","note","loop","transform"];

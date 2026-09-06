@@ -9,7 +9,9 @@ export type AgentNodeKind =
   | "sink"
   | "http"
   | "script"
-  | "note";
+  | "note"
+  | "loop"
+  | "transform";
 
 export interface AgentNodeData {
   kind: AgentNodeKind;
@@ -149,6 +151,38 @@ export const NODE_TYPES: NodeTypeMeta[] = [
     configFields: [
       { key: "content", label: "content", placeholder: "Write documentation note here...", type: "textarea" },
       { key: "color", label: "color", placeholder: "yellow", type: "select", options: ["yellow", "blue", "green", "pink", "purple"] },
+    ],
+  },
+  {
+    kind: "loop",
+    label: "Array Loop Iterator",
+    description: "Iterates over an array in state, transforming each element and aggregating results.",
+    defaultName: "loop_items",
+    configFields: [
+      { key: "array_key", label: "array_key", placeholder: "items (or state.items)" },
+      { key: "item_var", label: "item_var", placeholder: "item" },
+      { key: "item_transform", label: "item_transform", placeholder: '{"processed": "{{item.name}}", "status": "active"}', type: "textarea" },
+      { key: "target_key", label: "target_key", placeholder: "processed_items" },
+      { key: "max_iterations", label: "max_iterations", placeholder: "100" },
+    ],
+  },
+  {
+    kind: "transform",
+    label: "Data Transform",
+    description: "Transforms, extracts, flattens, or maps state properties.",
+    defaultName: "transform_data",
+    configFields: [
+      {
+        key: "operation",
+        label: "operation",
+        placeholder: "template_string",
+        type: "select",
+        options: ["template_string", "json_map", "pick_fields", "set_keys", "flatten_object"],
+      },
+      { key: "source_key", label: "source_key", placeholder: "raw_data" },
+      { key: "target_key", label: "target_key", placeholder: "transformed_output" },
+      { key: "expression", label: "expression / template", placeholder: "Hello {{state.user.name}}!", type: "textarea" },
+      { key: "fields", label: "fields (comma separated)", placeholder: "id, name, email" },
     ],
   },
 ];

@@ -17,6 +17,8 @@ const KIND_COLOR: Record<string, string> = {
   http: "hsl(var(--node-http))",
   script: "hsl(var(--node-script))",
   note: "hsl(45 90% 48%)",
+  loop: "hsl(280 80% 55%)",
+  transform: "hsl(190 85% 45%)",
 };
 
 export function Palette({ onAdd }: Props) {

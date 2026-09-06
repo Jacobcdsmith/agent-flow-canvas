@@ -478,6 +478,148 @@ export async function runNode(
         annotationOnly: true,
       };
     }
+    case "loop": {
+      const rawArrayKey = (cfg.array_key || "items").replace(/^state\./, "");
+      const arrayVal = getPath(state, rawArrayKey);
+      const items = Array.isArray(arrayVal) ? arrayVal : [];
+      const itemVarName = (cfg.item_var || "item").trim();
+      const targetKey = (cfg.target_key || "processed_items").replace(/^state\./, "");
+      const maxIter = parseIntOr(cfg.max_iterations, 100);
+      const transformTemplate = cfg.item_transform || "";
+
+      const mapped: unknown[] = [];
+      const limit = Math.min(items.length, maxIter);
+
+      for (let i = 0; i < limit; i++) {
+        const itemVal = items[i];
+        if (transformTemplate.trim()) {
+          // Create iteration context including loop item
+          const loopState = {
+            ...state,
+            [itemVarName]: itemVal,
+            index: i,
+          };
+
+          // Interpolate template with loopState context
+          let interpolated = interpolate(transformTemplate, loopState, globalsList, secretsList);
+          // Replace item-specific placeholders
+          interpolated = interpolated.replace(
+            new RegExp(`\\{\\{\\s*${itemVarName}\\.([\\w.]+)\\s*\\}\\}`, "g"),
+            (_m, k) => {
+              if (itemVal && typeof itemVal === "object") {
+                const p = getPath(itemVal as Record<string, unknown>, String(k));
+                return p === undefined ? "" : typeof p === "string" ? p : JSON.stringify(p);
+              }
+              return "";
+            }
+          ).replace(
+            new RegExp(`\\{\\{\\s*${itemVarName}\\s*\\}\\}`, "g"),
+            () => (typeof itemVal === "string" ? itemVal : JSON.stringify(itemVal))
+          );
+
+          try {
+            mapped.push(JSON.parse(interpolated));
+          } catch {
+            mapped.push(interpolated);
+          }
+        } else {
+          mapped.push(itemVal);
+        }
+      }
+
+      state[targetKey] = mapped;
+      if (items.length === 0) {
+        state.__router_branch = "empty";
+      }
+
+      return {
+        source_key: rawArrayKey,
+        target_key: targetKey,
+        count: mapped.length,
+        items: mapped,
+      };
+    }
+    case "transform": {
+      const op = (cfg.operation || "template_string").toLowerCase();
+      const sourceKey = (cfg.source_key || "data").replace(/^state\./, "");
+      const targetKey = (cfg.target_key || "transformed").replace(/^state\./, "");
+      const expr = cfg.expression || "";
+      const fieldsStr = cfg.fields || "";
+
+      let result: unknown = null;
+
+      if (op === "template_string") {
+        const interpolated = interpolate(expr, state, globalsList, secretsList);
+        try {
+          result = JSON.parse(interpolated);
+        } catch {
+          result = interpolated;
+        }
+      } else if (op === "json_map") {
+        const sourceData = getPath(state, sourceKey);
+        const sourceObj = (sourceData && typeof sourceData === "object") ? sourceData : { raw: sourceData };
+        const interpolatedExpr = interpolate(expr, { ...state, source: sourceObj }, globalsList, secretsList);
+        try {
+          result = JSON.parse(interpolatedExpr);
+        } catch {
+          result = interpolatedExpr;
+        }
+      } else if (op === "pick_fields") {
+        const sourceData = getPath(state, sourceKey);
+        if (sourceData && typeof sourceData === "object" && !Array.isArray(sourceData)) {
+          const picked: Record<string, unknown> = {};
+          const fieldList = fieldsStr.split(",").map((f) => f.trim()).filter(Boolean);
+          fieldList.forEach((f) => {
+            if (f in (sourceData as Record<string, unknown>)) {
+              picked[f] = (sourceData as Record<string, unknown>)[f];
+            }
+          });
+          result = picked;
+        } else {
+          result = sourceData ?? null;
+        }
+      } else if (op === "set_keys") {
+        const currentTarget = (getPath(state, targetKey) ?? {}) as Record<string, unknown>;
+        const merged = { ...currentTarget };
+        if (expr.trim()) {
+          const interpolated = interpolate(expr, state, globalsList, secretsList);
+          try {
+            const parsed = JSON.parse(interpolated);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              Object.assign(merged, parsed);
+            }
+          } catch {
+            // ignore JSON parse error for set_keys
+          }
+        }
+        result = merged;
+      } else if (op === "flatten_object") {
+        const sourceData = getPath(state, sourceKey);
+        const flatten = (obj: Record<string, unknown>, prefix = ""): Record<string, unknown> => {
+          return Object.keys(obj).reduce((acc: Record<string, unknown>, k: string) => {
+            const pre = prefix.length ? prefix + "." : "";
+            if (typeof obj[k] === "object" && obj[k] !== null && !Array.isArray(obj[k])) {
+              Object.assign(acc, flatten(obj[k] as Record<string, unknown>, pre + k));
+            } else {
+              acc[pre + k] = obj[k];
+            }
+            return acc;
+          }, {});
+        };
+        if (sourceData && typeof sourceData === "object" && !Array.isArray(sourceData)) {
+          result = flatten(sourceData as Record<string, unknown>);
+        } else {
+          result = sourceData ?? {};
+        }
+      }
+
+      state[targetKey] = result;
+      return {
+        operation: op,
+        target_key: targetKey,
+        result,
+      };
+    }
     default:
       return { kind: node.data.kind, note: "no executor" };
   }
