@@ -66,6 +66,16 @@ import {
   cryptoId as presetCryptoId,
 } from "@/flow/statePresets";
 import { CommandPalette } from "@/flow/CommandPalette";
+import {
+  RunRecord,
+  loadRunHistory,
+  addRunRecord,
+  clearRunHistory,
+  deleteRunRecord,
+} from "@/flow/runHistory";
+import { RunComparisonModal } from "@/flow/RunComparisonModal";
+import { WorkflowAnalyticsModal } from "@/flow/WorkflowAnalyticsModal";
+import { WorkspaceManager } from "@/flow/WorkspaceManager";
 
 const nodeTypes = { agent: AgentNode, note: NoteNode };
 
@@ -199,6 +209,18 @@ function Canvas() {
   const [activeWorkflowId, setActiveWorkflowId] = useState<string | null>(() => loadActiveWorkflowId());
   const [showWorkflows, setShowWorkflows] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+
+  // ---- Run History & Modals State ----
+  const [runHistory, setRunHistory] = useState<RunRecord[]>(() => loadRunHistory(loadActiveWorkflowId()));
+  const [selectedRunHistoryId, setSelectedRunHistoryId] = useState<string>("live");
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showComparison, setShowComparison] = useState(false);
+  const [showWorkspace, setShowWorkspace] = useState(false);
+
+  useEffect(() => {
+    setRunHistory(loadRunHistory(activeWorkflowId));
+    setSelectedRunHistoryId("live");
+  }, [activeWorkflowId]);
 
   // Initialize nodes and edges based on active workflow id
   const [nodes, setNodes] = useState<Node<AgentNodeData>[]>(() => {
@@ -930,6 +952,7 @@ function Canvas() {
 
     setRunning(true);
     setShowRun(true);
+    setSelectedRunHistoryId("live");
     setRunLogs([]);
 
     setStepperSession({
@@ -1036,6 +1059,18 @@ function Canvas() {
       setPendingApproval(null);
       setFeedbackText("");
       setTimeout(() => setHighlight(null), 1500);
+
+      // Record to run history
+      const totalMs = nextHistory.reduce((acc, l) => acc + l.ms, 0);
+      addRunRecord(activeWorkflowId, {
+        durationMs: totalMs,
+        status: "error",
+        stepCount: nextHistory.length,
+        initialState: currentSession.state,
+        finalState: state,
+        logs: nextHistory,
+      });
+      setRunHistory(loadRunHistory(activeWorkflowId));
       return;
     }
 
@@ -1053,6 +1088,18 @@ function Canvas() {
       setPendingApproval(null);
       setFeedbackText("");
       setTimeout(() => setHighlight(null), 1500);
+
+      // Record to run history
+      const totalMs = nextHistory.reduce((acc, l) => acc + l.ms, 0);
+      addRunRecord(activeWorkflowId, {
+        durationMs: totalMs,
+        status: "success",
+        stepCount: nextHistory.length,
+        initialState: currentSession.state,
+        finalState: state,
+        logs: nextHistory,
+      });
+      setRunHistory(loadRunHistory(activeWorkflowId));
       return;
     }
 
@@ -1072,6 +1119,18 @@ function Canvas() {
       setPendingApproval(null);
       setFeedbackText("");
       setTimeout(() => setHighlight(null), 1500);
+
+      // Record to run history
+      const totalMs = nextHistory.reduce((acc, l) => acc + l.ms, 0);
+      addRunRecord(activeWorkflowId, {
+        durationMs: totalMs,
+        status: "success",
+        stepCount: nextHistory.length,
+        initialState: currentSession.state,
+        finalState: state,
+        logs: nextHistory,
+      });
+      setRunHistory(loadRunHistory(activeWorkflowId));
       return;
     }
 
@@ -1090,6 +1149,18 @@ function Canvas() {
       setPendingApproval(null);
       setFeedbackText("");
       setTimeout(() => setHighlight(null), 1500);
+
+      // Record to run history
+      const totalMs = nextHistory.reduce((acc, l) => acc + l.ms, 0);
+      addRunRecord(activeWorkflowId, {
+        durationMs: totalMs,
+        status: "error",
+        stepCount: nextHistory.length,
+        initialState: currentSession.state,
+        finalState: state,
+        logs: nextHistory,
+      });
+      setRunHistory(loadRunHistory(activeWorkflowId));
       return;
     }
 
@@ -1111,7 +1182,7 @@ function Canvas() {
     });
 
     toast(`Paused at next node "${nextNode.data.name}"`);
-  }, [nodes, edges, gateways, globals, secrets, stepperSession]);
+  }, [nodes, edges, gateways, globals, secrets, stepperSession, activeWorkflowId]);
 
   // Stop debugger and reset stepper
   const stopStepper = useCallback(() => {
@@ -1235,6 +1306,18 @@ function Canvas() {
         setPendingApproval(null);
         setFeedbackText("");
         setTimeout(() => setHighlight(null), 1500);
+
+        // Record to run history
+        const totalMs = curHistory.reduce((acc, l) => acc + l.ms, 0);
+        addRunRecord(activeWorkflowId, {
+          durationMs: totalMs,
+          status: "error",
+          stepCount: curHistory.length,
+          initialState: stepperSession.state,
+          finalState: curState,
+          logs: curHistory,
+        });
+        setRunHistory(loadRunHistory(activeWorkflowId));
         return;
       }
 
@@ -1252,6 +1335,18 @@ function Canvas() {
         setPendingApproval(null);
         setFeedbackText("");
         setTimeout(() => setHighlight(null), 1500);
+
+        // Record to run history
+        const totalMs = curHistory.reduce((acc, l) => acc + l.ms, 0);
+        addRunRecord(activeWorkflowId, {
+          durationMs: totalMs,
+          status: "success",
+          stepCount: curHistory.length,
+          initialState: stepperSession.state,
+          finalState: curState,
+          logs: curHistory,
+        });
+        setRunHistory(loadRunHistory(activeWorkflowId));
         return;
       }
 
@@ -1271,6 +1366,18 @@ function Canvas() {
         setPendingApproval(null);
         setFeedbackText("");
         setTimeout(() => setHighlight(null), 1500);
+
+        // Record to run history
+        const totalMs = curHistory.reduce((acc, l) => acc + l.ms, 0);
+        addRunRecord(activeWorkflowId, {
+          durationMs: totalMs,
+          status: "success",
+          stepCount: curHistory.length,
+          initialState: stepperSession.state,
+          finalState: curState,
+          logs: curHistory,
+        });
+        setRunHistory(loadRunHistory(activeWorkflowId));
         return;
       }
 
@@ -1289,6 +1396,18 @@ function Canvas() {
         setPendingApproval(null);
         setFeedbackText("");
         setTimeout(() => setHighlight(null), 1500);
+
+        // Record to run history
+        const totalMs = curHistory.reduce((acc, l) => acc + l.ms, 0);
+        addRunRecord(activeWorkflowId, {
+          durationMs: totalMs,
+          status: "error",
+          stepCount: curHistory.length,
+          initialState: stepperSession.state,
+          finalState: curState,
+          logs: curHistory,
+        });
+        setRunHistory(loadRunHistory(activeWorkflowId));
         return;
       }
 
@@ -1296,7 +1415,7 @@ function Canvas() {
       curStep++;
       curPrevEdgeLabel = String(nextEdge.label ?? "next");
     }
-  }, [nodes, edges, gateways, globals, secrets, stepperSession, breakpoints]);
+  }, [nodes, edges, gateways, globals, secrets, stepperSession, breakpoints, activeWorkflowId]);
 
   const runFlowAction = useCallback(async () => {
     // If stepMode is active, trigger stepper initialization instead of full auto run
@@ -1334,6 +1453,7 @@ function Canvas() {
 
     setRunning(true);
     setShowRun(true);
+    setSelectedRunHistoryId("live");
     setRunLogs([]);
     const stepDelay = visualSpeed === "visualized" ? 600 : 0;
     try {
@@ -1371,10 +1491,23 @@ function Canvas() {
       const errored = logs.some((l) => l.error);
       if (errored) toast.error(`Flow ran with errors (${logs.length} steps)`);
       else toast.success(`Flow ran in ${logs.length} steps`);
+
+      // Record completed run to history
+      const totalMs = logs.reduce((acc, l) => acc + l.ms, 0);
+      const lastLog = logs[logs.length - 1];
+      addRunRecord(activeWorkflowId, {
+        durationMs: totalMs,
+        status: errored ? "error" : "success",
+        stepCount: logs.length,
+        initialState: parsedState,
+        finalState: (lastLog?.stateSnapshot as Record<string, unknown>) ?? parsedState,
+        logs,
+      });
+      setRunHistory(loadRunHistory(activeWorkflowId));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       toast.error(`Run failed: ${msg}`);
-      setRunLogs([
+      const errLogs: RunLog[] = [
         {
           step: 0,
           nodeId: "_error",
@@ -1384,7 +1517,17 @@ function Canvas() {
           error: msg,
           ms: 0,
         },
-      ]);
+      ];
+      setRunLogs(errLogs);
+
+      addRunRecord(activeWorkflowId, {
+        durationMs: 0,
+        status: "error",
+        stepCount: 1,
+        initialState: parsedState,
+        logs: errLogs,
+      });
+      setRunHistory(loadRunHistory(activeWorkflowId));
     } finally {
       setRunning(false);
       setPendingApproval(null);
@@ -1393,7 +1536,7 @@ function Canvas() {
         setHighlight(null);
       }, 1500);
     }
-  }, [nodes, edges, gateways, gatewayInvalid, gatewayIssues, visualSpeed, initialStateStr, pendingApproval, stepMode, initStepper]);
+  }, [nodes, edges, gateways, gatewayInvalid, gatewayIssues, visualSpeed, initialStateStr, pendingApproval, stepMode, initStepper, activeWorkflowId]);
 
   const loadSampleGraph = useCallback((ns: Node<AgentNodeData>[], es: Edge[]) => {
     snapshot();
@@ -1441,11 +1584,20 @@ function Canvas() {
     toast.success("Logs downloaded");
   };
 
+  // Determine active displayed logs (live or selected historical run)
+  const activeDisplayedLogs = useMemo(() => {
+    if (selectedRunHistoryId === "live") {
+      return runLogs;
+    }
+    const match = runHistory.find((r) => r.id === selectedRunHistoryId);
+    return match ? match.logs : runLogs;
+  }, [selectedRunHistoryId, runLogs, runHistory]);
+
   const filteredLogs = useMemo(() => {
-    if (!runLogs) return [];
+    if (!activeDisplayedLogs) return [];
     const query = logsSearchQuery.trim().toLowerCase();
-    if (!query) return runLogs;
-    return runLogs.filter((l) => {
+    if (!query) return activeDisplayedLogs;
+    return activeDisplayedLogs.filter((l) => {
       const matchesName = l.name.toLowerCase().includes(query);
       const matchesKind = l.kind.toLowerCase().includes(query);
       const matchesError = l.error ? l.error.toLowerCase().includes(query) : false;
@@ -1456,7 +1608,7 @@ function Canvas() {
         : false;
       return matchesName || matchesKind || matchesError || matchesOutput;
     });
-  }, [runLogs, logsSearchQuery]);
+  }, [activeDisplayedLogs, logsSearchQuery]);
 
   return (
     <div
@@ -1522,6 +1674,22 @@ function Canvas() {
               layout ➔ LR
             </button>
           </div>
+
+          <button
+            onClick={() => setShowAnalytics(true)}
+            title="Open Workflow Performance Profiler & Analytics Modal"
+            className="font-mono text-[10px] sm:text-[11px] px-2 sm:px-3 py-1 border border-dashed border-[hsl(var(--ink))] hover:bg-[hsl(var(--ink))] hover:text-[hsl(var(--paper))] transition-colors"
+          >
+            📊 analytics
+          </button>
+
+          <button
+            onClick={() => setShowWorkspace(true)}
+            title="Backup or Restore entire workspace bundle JSON"
+            className="font-mono text-[10px] sm:text-[11px] px-2 sm:px-3 py-1 border border-dashed border-[hsl(var(--ink))] hover:bg-[hsl(var(--ink))] hover:text-[hsl(var(--paper))] transition-colors"
+          >
+            📦 workspace
+          </button>
 
           <button
             onClick={runValidate}
@@ -1916,7 +2084,7 @@ function Canvas() {
             <div>
               <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[hsl(var(--ink-faint))]">browser run · log</div>
               <h2 className="font-mono text-sm font-semibold">
-                {running ? "executing flow…" : runLogs ? `${runLogs.length} step${runLogs.length === 1 ? "" : "s"}` : "ready"}
+                {running ? "executing flow…" : activeDisplayedLogs ? `${activeDisplayedLogs.length} step${activeDisplayedLogs.length === 1 ? "" : "s"}` : "ready"}
               </h2>
             </div>
             <div className="flex gap-1.5">
@@ -1944,6 +2112,62 @@ function Canvas() {
             </div>
           </div>
           <div className="flex-1 overflow-auto p-3 space-y-2">
+            {/* Run History Selector Panel */}
+            <div className="border border-dashed border-[hsl(var(--grid-line))] p-3 space-y-2 mb-2 bg-[hsl(var(--ink)/0.01)]">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[hsl(var(--ink-soft))] font-semibold">
+                  Execution Run History ({runHistory.length})
+                </span>
+                {runHistory.length > 1 && (
+                  <button
+                    onClick={() => setShowComparison(true)}
+                    className="font-mono text-[9px] uppercase tracking-wider font-bold text-[hsl(var(--edge-selected))] hover:underline"
+                  >
+                    Compare Runs ➔
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={selectedRunHistoryId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedRunHistoryId(val);
+                    if (val !== "live") {
+                      const match = runHistory.find((r) => r.id === val);
+                      if (match && match.initialState) {
+                        setInitialStateStr(JSON.stringify(match.initialState, null, 2));
+                        toast(`Loaded inputs from past run (${new Date(match.timestamp).toLocaleTimeString()})`);
+                      }
+                    }
+                  }}
+                  className="flex-1 bg-[hsl(var(--paper))] border border-dashed border-[hsl(var(--ink-faint))] focus:border-[hsl(var(--ink))] outline-none py-1 px-1.5 font-mono text-[10px] text-[hsl(var(--ink))]"
+                >
+                  <option value="live">● Current Live Run</option>
+                  {runHistory.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      Past Run: {new Date(r.timestamp).toLocaleTimeString()} ({r.status.toUpperCase()}) — {r.stepCount} steps, {r.durationMs}ms
+                    </option>
+                  ))}
+                </select>
+                {runHistory.length > 0 && (
+                  <button
+                    onClick={() => {
+                      if (confirm("Clear execution run history for this workflow?")) {
+                        clearRunHistory(activeWorkflowId);
+                        setRunHistory([]);
+                        setSelectedRunHistoryId("live");
+                        toast.success("Execution history cleared");
+                      }
+                    }}
+                    className="font-mono text-[9px] uppercase px-1.5 py-1 border border-dashed text-[hsl(var(--issue))] border-[hsl(var(--issue))] hover:bg-[hsl(var(--issue))] hover:text-[hsl(var(--paper))]"
+                  >
+                    Clear History
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Initial State Editor */}
             <div className="border border-dashed border-[hsl(var(--grid-line))] p-3 space-y-2 mb-2 bg-[hsl(var(--ink)/0.01)]">
               <div className="flex items-center justify-between">
@@ -2301,10 +2525,10 @@ function Canvas() {
             )}
 
             {/* Execution Metrics Summary Banner */}
-            {runLogs && runLogs.length > 0 && (() => {
-              const totalMs = runLogs.reduce((acc, l) => acc + l.ms, 0);
-              const uniqueKinds = new Set(runLogs.map((l) => l.kind)).size;
-              const hasError = runLogs.some((l) => l.error);
+            {activeDisplayedLogs && activeDisplayedLogs.length > 0 && (() => {
+              const totalMs = activeDisplayedLogs.reduce((acc, l) => acc + l.ms, 0);
+              const uniqueKinds = new Set(activeDisplayedLogs.map((l) => l.kind)).size;
+              const hasError = activeDisplayedLogs.some((l) => l.error);
               return (
                 <div className="border border-dashed border-[hsl(var(--grid-line))] p-2.5 mb-2 bg-[hsl(var(--ink)/0.02)] space-y-1.5 font-mono">
                   <div className="flex items-center justify-between border-b border-dotted border-[hsl(var(--grid-line))] pb-1 text-[9px] uppercase tracking-wider text-[hsl(var(--ink-soft))] font-semibold">
@@ -2322,7 +2546,7 @@ function Canvas() {
                   <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
                     <div className="border border-dashed border-[hsl(var(--grid-line))] p-1 bg-[hsl(var(--paper))]">
                       <div className="text-[8px] uppercase tracking-wider text-[hsl(var(--ink-faint))]">Steps</div>
-                      <div className="font-bold text-[hsl(var(--ink))]">{runLogs.length}</div>
+                      <div className="font-bold text-[hsl(var(--ink))]">{activeDisplayedLogs.length}</div>
                     </div>
                     <div className="border border-dashed border-[hsl(var(--grid-line))] p-1 bg-[hsl(var(--paper))]">
                       <div className="text-[8px] uppercase tracking-wider text-[hsl(var(--ink-faint))]">Duration</div>
@@ -2338,7 +2562,7 @@ function Canvas() {
             })()}
 
             {/* Run logs management header/tools */}
-            {runLogs && runLogs.length > 0 && (
+            {activeDisplayedLogs && activeDisplayedLogs.length > 0 && (
               <div className="border border-dashed border-[hsl(var(--grid-line))] p-3 space-y-2 mb-2 bg-[hsl(var(--ink)/0.01)]">
                 <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-[hsl(var(--ink-soft))] font-semibold block">
                   Log Utilities
@@ -2385,7 +2609,7 @@ function Canvas() {
               </div>
             )}
 
-            {runLogs && runLogs.length === 0 && !running && (
+            {activeDisplayedLogs && activeDisplayedLogs.length === 0 && !running && (
               <div className="font-mono text-[10px] text-[hsl(var(--issue))] uppercase tracking-[0.15em]">
                 no logs — see toast for error
               </div>
@@ -2439,6 +2663,37 @@ function Canvas() {
           onSelectWorkflow={handleSelectWorkflow}
           onWorkflowsChange={setWorkflows}
           onClose={() => setShowWorkflows(false)}
+        />
+      )}
+
+      {showAnalytics && (
+        <WorkflowAnalyticsModal
+          currentLogs={runLogs}
+          historicalRuns={runHistory}
+          onClose={() => setShowAnalytics(false)}
+        />
+      )}
+
+      {showComparison && (
+        <RunComparisonModal
+          runs={runHistory}
+          onClose={() => setShowComparison(false)}
+        />
+      )}
+
+      {showWorkspace && (
+        <WorkspaceManager
+          workflows={workflows}
+          globals={globals}
+          secrets={secrets}
+          gateways={gateways}
+          onWorkspaceRestored={({ workflows: wfs, globals: g, secrets: s, gateways: gw }) => {
+            setWorkflows(wfs);
+            setGlobals(g);
+            setSecrets(s);
+            setGateways(gw);
+          }}
+          onClose={() => setShowWorkspace(false)}
         />
       )}
 
